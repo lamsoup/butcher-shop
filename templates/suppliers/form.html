@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Add Supplier{% endblock %}
+
+{% block content %}
+<h1>Add Supplier</h1>
+<form method="post" action="/suppliers/">
+    <label>Name<br><input type="text" name="name" required></label><br>
+    <label>Email<br><input type="email" name="contact_email" required></label><br>
+    <label>Phone<br><input type="tel" name="contact_number" required></label><br>
+    <button type="submit">Save</button>
+</form>
+<a href="/suppliers/">Back to list</a>
+{% endblock %}
