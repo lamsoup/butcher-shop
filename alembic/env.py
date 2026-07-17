@@ -15,7 +15,7 @@ if config.config_file_name is not None:
 database_url = os.getenv(
     "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/butcher_shop"
 )
-config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = SQLModel.metadata
 
