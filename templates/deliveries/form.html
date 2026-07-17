@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Add Delivery{% endblock %}
+
+{% block content %}
+<h1>Add Delivery</h1>
+<form method="post" action="/deliveries/">
+    <label>Supplier<br>
+        <select name="supplier_id" required>
+            {% for supplier in suppliers %}
+            <option value="{{ supplier.id }}">{{ supplier.name }}</option>
+            {% endfor %}
+        </select>
+    </label><br>
+    <label>Date<br><input type="date" name="date" required></label><br>
+    <label>Description<br><input type="text" name="description" required></label><br>
+    <label>Weight received (kg)<br><input type="number" step="0.01" name="weight_received" required></label><br>
+    <button type="submit">Save</button>
+</form>
+<a href="/deliveries/">Back to list</a>
+{% endblock %}

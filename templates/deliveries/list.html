@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Deliveries{% endblock %}
+
+{% block content %}
+<h1>Deliveries</h1>
+<a href="/deliveries/new">Add delivery</a>
+<table>
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Supplier ID</th>
+            <th>Description</th>
+            <th>Weight received (kg)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for delivery in deliveries %}
+        <tr>
+            <td>{{ delivery.date }}</td>
+            <td>{{ delivery.supplier_id }}</td>
+            <td>{{ delivery.description }}</td>
+            <td>{{ delivery.weight_received }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="4">No deliveries yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
