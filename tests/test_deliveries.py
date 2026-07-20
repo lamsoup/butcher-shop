@@ -1,7 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
-from services.deliveries import create_delivery, list_deliveries
+from services.deliveries import (
+    archive_delivery,
+    create_delivery,
+    list_deliveries,
+    update_delivery,
+)
 from services.suppliers import create_supplier
 
 
@@ -54,3 +59,44 @@ def test_list_deliveries_returns_only_active(session):
 
     assert active in deliveries
     assert inactive not in deliveries
+
+
+def test_update_delivery(session):
+    supplier = _make_supplier(session)
+    delivery = create_delivery(
+        session,
+        supplier_id=supplier.id,
+        delivery_date=date(2026, 7, 16),
+        description="Beef",
+        weight_received=Decimal("50"),
+    )
+
+    updated = update_delivery(
+        session,
+        delivery.id,
+        supplier_id=supplier.id,
+        delivery_date=date(2026, 7, 17),
+        description="Pork",
+        weight_received=Decimal("30"),
+    )
+
+    assert updated.id == delivery.id
+    assert updated.date == date(2026, 7, 17)
+    assert updated.description == "Pork"
+    assert updated.weight_received == Decimal("30")
+
+
+def test_archive_delivery(session):
+    supplier = _make_supplier(session)
+    delivery = create_delivery(
+        session,
+        supplier_id=supplier.id,
+        delivery_date=date(2026, 7, 16),
+        description="Beef",
+        weight_received=Decimal("50"),
+    )
+
+    archived = archive_delivery(session, delivery.id)
+
+    assert archived.active is False
+    assert archived not in list_deliveries(session)
