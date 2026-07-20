@@ -17,3 +17,33 @@ def create_supplier(
 
 def list_suppliers(session: Session) -> list[Supplier]:
     return session.exec(select(Supplier).where(Supplier.active == True)).all()
+
+
+def get_supplier(session: Session, supplier_id: int) -> Supplier | None:
+    return session.get(Supplier, supplier_id)
+
+
+def update_supplier(
+    session: Session,
+    supplier_id: int,
+    name: str,
+    contact_email: str,
+    contact_number: str,
+) -> Supplier:
+    supplier = session.get(Supplier, supplier_id)
+    supplier.name = name
+    supplier.contact_email = contact_email
+    supplier.contact_number = contact_number
+    session.add(supplier)
+    session.commit()
+    session.refresh(supplier)
+    return supplier
+
+
+def archive_supplier(session: Session, supplier_id: int) -> Supplier:
+    supplier = session.get(Supplier, supplier_id)
+    supplier.active = False
+    session.add(supplier)
+    session.commit()
+    session.refresh(supplier)
+    return supplier
