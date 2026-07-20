@@ -12,6 +12,7 @@
             <th>Supplier ID</th>
             <th>Description</th>
             <th>Weight received (kg)</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -21,10 +22,16 @@
             <td>{{ delivery.supplier_id }}</td>
             <td>{{ delivery.description }}</td>
             <td>{{ delivery.weight_received }}</td>
+            <td>
+                <a href="/deliveries/{{ delivery.id }}/edit">Edit</a>
+                <form method="post" action="/deliveries/{{ delivery.id }}/remove" style="display:inline" onsubmit="return confirm('Are you sure you want to remove this item?');">
+                    <button type="submit">Remove</button>
+                </form>
+            </td>
         </tr>
         {% else %}
         <tr>
-            <td colspan="4">No deliveries yet.</td>
+            <td colspan="5">No deliveries yet.</td>
         </tr>
         {% endfor %}
     </tbody>

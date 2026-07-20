@@ -11,6 +11,7 @@
             <th>Name</th>
             <th>Email</th>
             <th>Phone</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -19,10 +20,16 @@
             <td>{{ supplier.name }}</td>
             <td>{{ supplier.contact_email }}</td>
             <td>{{ supplier.contact_number }}</td>
+            <td>
+                <a href="/suppliers/{{ supplier.id }}/edit">Edit</a>
+                <form method="post" action="/suppliers/{{ supplier.id }}/remove" style="display:inline" onsubmit="return confirm('Are you sure you want to remove this item?');">
+                    <button type="submit">Remove</button>
+                </form>
+            </td>
         </tr>
         {% else %}
         <tr>
-            <td colspan="3">No suppliers yet.</td>
+            <td colspan="4">No suppliers yet.</td>
         </tr>
         {% endfor %}
     </tbody>

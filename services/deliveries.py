@@ -27,3 +27,35 @@ def create_delivery(
 
 def list_deliveries(session: Session) -> list[Delivery]:
     return session.exec(select(Delivery).where(Delivery.active == True)).all()
+
+
+def get_delivery(session: Session, delivery_id: int) -> Delivery | None:
+    return session.get(Delivery, delivery_id)
+
+
+def update_delivery(
+    session: Session,
+    delivery_id: int,
+    supplier_id: int,
+    delivery_date: date_,
+    description: str,
+    weight_received: Decimal,
+) -> Delivery:
+    delivery = session.get(Delivery, delivery_id)
+    delivery.supplier_id = supplier_id
+    delivery.date = delivery_date
+    delivery.description = description
+    delivery.weight_received = weight_received
+    session.add(delivery)
+    session.commit()
+    session.refresh(delivery)
+    return delivery
+
+
+def archive_delivery(session: Session, delivery_id: int) -> Delivery:
+    delivery = session.get(Delivery, delivery_id)
+    delivery.active = False
+    session.add(delivery)
+    session.commit()
+    session.refresh(delivery)
+    return delivery

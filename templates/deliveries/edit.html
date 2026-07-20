@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Delivery{% endblock %}
+
+{% block content %}
+<h1>Edit Delivery</h1>
+<form method="post" action="/deliveries/{{ delivery.id }}/edit">
+    <label>Supplier<br>
+        <select name="supplier_id" required>
+            {% for supplier in suppliers %}
+            <option value="{{ supplier.id }}" {% if supplier.id == delivery.supplier_id %}selected{% endif %}>{{ supplier.name }}{% if not supplier.active %} (archived){% endif %}</option>
+            {% endfor %}
+        </select>
+    </label><br>
+    <label>Date<br><input type="date" name="date" value="{{ delivery.date }}" required></label><br>
+    <label>Description<br><input type="text" name="description" value="{{ delivery.description }}" required></label><br>
+    <label>Weight received (kg)<br><input type="number" step="0.01" name="weight_received" value="{{ delivery.weight_received }}" required></label><br>
+    <button type="submit">Review changes</button>
+</form>
+<a href="/deliveries/">Back to list</a>
+{% endblock %}
