@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Delivery Changes{% endblock %}
+
+{% block content %}
+<style>
+    .changed { background-color: #fff3b0; font-weight: bold; }
+</style>
+<h1>Confirm Changes</h1>
+<table>
+    <thead>
+        <tr>
+            <th>Field</th>
+            <th>Old value</th>
+            <th>New value</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="{{ 'changed' if old.supplier_id != new.supplier_id }}">
+            <td>Supplier ID</td>
+            <td>{{ old.supplier_id }}</td>
+            <td>{{ new.supplier_id }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.date != new.date }}">
+            <td>Date</td>
+            <td>{{ old.date }}</td>
+            <td>{{ new.date }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.description != new.description }}">
+            <td>Description</td>
+            <td>{{ old.description }}</td>
+            <td>{{ new.description }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.weight_received != new.weight_received }}">
+            <td>Weight received (kg)</td>
+            <td>{{ old.weight_received }}</td>
+            <td>{{ new.weight_received }}</td>
+        </tr>
+    </tbody>
+</table>
+
+<form method="post" action="/deliveries/{{ delivery_id }}/edit/confirm">
+    <input type="hidden" name="supplier_id" value="{{ new.supplier_id }}">
+    <input type="hidden" name="date" value="{{ new.date }}">
+    <input type="hidden" name="description" value="{{ new.description }}">
+    <input type="hidden" name="weight_received" value="{{ new.weight_received }}">
+    <button type="submit">Confirm changes</button>
+</form>
+<a href="/deliveries/{{ delivery_id }}/edit">Cancel</a>
+{% endblock %}

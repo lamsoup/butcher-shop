@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Supplier Changes{% endblock %}
+
+{% block content %}
+<style>
+    .changed { background-color: #fff3b0; font-weight: bold; }
+</style>
+<h1>Confirm Changes</h1>
+<table>
+    <thead>
+        <tr>
+            <th>Field</th>
+            <th>Old value</th>
+            <th>New value</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="{{ 'changed' if old.name != new.name }}">
+            <td>Name</td>
+            <td>{{ old.name }}</td>
+            <td>{{ new.name }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.contact_email != new.contact_email }}">
+            <td>Email</td>
+            <td>{{ old.contact_email }}</td>
+            <td>{{ new.contact_email }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.contact_number != new.contact_number }}">
+            <td>Phone</td>
+            <td>{{ old.contact_number }}</td>
+            <td>{{ new.contact_number }}</td>
+        </tr>
+    </tbody>
+</table>
+
+<form method="post" action="/suppliers/{{ supplier_id }}/edit/confirm">
+    <input type="hidden" name="name" value="{{ new.name }}">
+    <input type="hidden" name="contact_email" value="{{ new.contact_email }}">
+    <input type="hidden" name="contact_number" value="{{ new.contact_number }}">
+    <button type="submit">Confirm changes</button>
+</form>
+<a href="/suppliers/{{ supplier_id }}/edit">Cancel</a>
+{% endblock %}
