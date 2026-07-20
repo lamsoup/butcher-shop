@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Supplier{% endblock %}
+
+{% block content %}
+<h1>Edit Supplier</h1>
+<form method="post" action="/suppliers/{{ supplier.id }}/edit">
+    <label>Name<br><input type="text" name="name" value="{{ supplier.name }}" required></label><br>
+    <label>Email<br><input type="email" name="contact_email" value="{{ supplier.contact_email }}" required></label><br>
+    <label>Phone<br><input type="tel" name="contact_number" value="{{ supplier.contact_number }}" required></label><br>
+    <button type="submit">Review changes</button>
+</form>
+<a href="/suppliers/">Back to list</a>
+{% endblock %}
