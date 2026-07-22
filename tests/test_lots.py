@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from models import Delivery
-from services.lots import create_lot, list_lots
+from services.lots import create_lot, list_lots, list_lots_with_context
 from services.suppliers import create_supplier
 
 
@@ -104,3 +104,19 @@ def test_list_lots_filters_by_supplier_id(session):
 
     assert lots == [lot_a]
     assert lot_b not in lots
+
+
+def test_list_lots_with_context_includes_delivery_and_supplier(session):
+    supplier = _make_supplier(session, name="Acme Meats")
+    delivery = _make_delivery(session, supplier.id, description="Beef")
+    create_lot(
+        session, delivery_id=delivery.id, item_name="Beef", original_quantity=Decimal("50")
+    )
+
+    rows = list_lots_with_context(session)
+
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.Lot.item_name == "Beef"
+    assert row.Delivery.id == delivery.id
+    assert row.Supplier.name == "Acme Meats"
