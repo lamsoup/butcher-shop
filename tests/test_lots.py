@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from services.deliveries import create_delivery
+from models import Delivery
 from services.lots import create_lot, list_lots
 from services.suppliers import create_supplier
 
@@ -16,13 +16,19 @@ def _make_supplier(session, name="Acme Meats"):
 
 
 def _make_delivery(session, supplier_id, description="Beef sides"):
-    return create_delivery(
-        session,
+    # Inserted directly (bypassing services.deliveries.create_delivery) so these
+    # tests exercise Lot operations in isolation, unaffected by create_delivery's
+    # automatic paired-Lot creation.
+    delivery = Delivery(
         supplier_id=supplier_id,
-        delivery_date=date(2026, 7, 16),
+        date=date(2026, 7, 16),
         description=description,
         weight_received=Decimal("50"),
     )
+    session.add(delivery)
+    session.commit()
+    session.refresh(delivery)
+    return delivery
 
 
 def test_create_lot(session):
