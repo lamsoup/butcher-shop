@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from sqlmodel import Session, select
 
-from models import Delivery, Lot
+from models import Delivery, Lot, Supplier
 
 
 def create_lot(
@@ -39,4 +39,14 @@ def list_lots(
         query = query.join(Delivery, Lot.delivery_id == Delivery.id).where(
             Delivery.supplier_id == supplier_id
         )
+    return session.exec(query).all()
+
+
+def list_lots_with_context(session: Session):
+    query = (
+        select(Lot, Delivery, Supplier)
+        .join(Delivery, Lot.delivery_id == Delivery.id)
+        .join(Supplier, Delivery.supplier_id == Supplier.id)
+        .where(Lot.active == True)
+    )
     return session.exec(query).all()
