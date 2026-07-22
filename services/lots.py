@@ -6,7 +6,11 @@ from models import Delivery, Lot
 
 
 def create_lot(
-    session: Session, delivery_id: int, item_name: str, original_quantity: Decimal
+    session: Session,
+    delivery_id: int,
+    item_name: str,
+    original_quantity: Decimal,
+    commit: bool = True,
 ) -> Lot:
     lot = Lot(
         delivery_id=delivery_id,
@@ -15,8 +19,11 @@ def create_lot(
         quantity_on_hand=original_quantity,
     )
     session.add(lot)
-    session.commit()
-    session.refresh(lot)
+    if commit:
+        session.commit()
+        session.refresh(lot)
+    else:
+        session.flush()
     return lot
 
 
