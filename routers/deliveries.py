@@ -39,17 +39,23 @@ def new_delivery_page(request: Request, session: Session = Depends(get_session))
 def create_delivery_endpoint(
     supplier_id: int = Form(...),
     delivery_date: date = Form(..., alias="date"),
-    description: str = Form(...),
-    weight_received: Decimal = Form(...),
+    description: list[str] = Form(...),
+    weight_received: list[Decimal] = Form(...),
     session: Session = Depends(get_session),
 ):
-    create_delivery(
-        session,
-        supplier_id=supplier_id,
-        delivery_date=delivery_date,
-        description=description,
-        weight_received=weight_received,
-    )
+    if len(description) != len(weight_received):
+        raise HTTPException(
+            status_code=400,
+            detail="Mismatched number of item descriptions and weights submitted",
+        )
+    for item_description, item_weight in zip(description, weight_received):
+        create_delivery(
+            session,
+            supplier_id=supplier_id,
+            delivery_date=delivery_date,
+            description=item_description,
+            weight_received=item_weight,
+        )
     return RedirectResponse(url="/deliveries/", status_code=303)
 
 
