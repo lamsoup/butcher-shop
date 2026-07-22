@@ -7,6 +7,7 @@ from services.deliveries import (
     list_deliveries,
     update_delivery,
 )
+from services.lots import list_lots
 from services.suppliers import create_supplier
 
 
@@ -33,6 +34,11 @@ def test_create_delivery(session):
     assert delivery.id is not None
     assert delivery.supplier_id == supplier.id
     assert delivery.active is True
+
+    lots = list_lots(session, delivery_id=delivery.id)
+    assert len(lots) == 1
+    assert lots[0].item_name == "Beef sides"
+    assert lots[0].original_quantity == lots[0].quantity_on_hand == Decimal("120.5")
 
 
 def test_list_deliveries_returns_only_active(session):

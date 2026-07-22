@@ -4,6 +4,7 @@ from decimal import Decimal
 from sqlmodel import Session, select
 
 from models import Delivery
+from services.delivery_intake import create_delivery_with_lot
 
 
 def create_delivery(
@@ -13,16 +14,13 @@ def create_delivery(
     description: str,
     weight_received: Decimal,
 ) -> Delivery:
-    delivery = Delivery(
+    return create_delivery_with_lot(
+        session,
         supplier_id=supplier_id,
-        date=delivery_date,
+        delivery_date=delivery_date,
         description=description,
         weight_received=weight_received,
     )
-    session.add(delivery)
-    session.commit()
-    session.refresh(delivery)
-    return delivery
 
 
 def list_deliveries(session: Session) -> list[Delivery]:
