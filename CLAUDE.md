@@ -2,7 +2,8 @@
 
 Phase 1 of a butcher shop inventory system. This Phase does one thing: track suppliers and the deliveries they make.
 
-Phase 2 of the butcher shop inventory system. This phase adds Lot tracking - see Roadmap
+Phase 2 of the butcher shop inventory system. This phase adds Lot tracking, tied to
+deliveries, so current stock can be tracked.
 
 ## Stack
 
@@ -31,9 +32,14 @@ Build:
 - A `deliveries` table, each linked to one supplier, with full CRUD (create, list,
   update, and archive via the `active` flag)
 - A minimal form/page for both
+- A `lots` table, tied 1:1 to `deliveries` — created automatically alongside each
+  delivery item, with create/list only (no update/archive yet)
+- The delivery form supports submitting multiple items from one visit at once, each
+  becoming its own separate delivery/lot pair
+- A stock view page showing current active lots
 
 Don't build:
-- Lots, sub-cuts, SKUs, transformations, waste tracking, yield %, FEFO logic
+- Sub-cuts, SKUs, transformations, waste tracking, yield %, FEFO logic
 - Authentication
 - POS/Scotweigh integration
 - Any AI agent features
@@ -68,38 +74,30 @@ Delivery
   description - VARCHAR(255)
   weight_received - NUMERIC - KG
   active - BOOLEAN, DEFAULT true
+
+Lot
+  id - PRIMARY KEY, INT
+  delivery_id -> Delivery.id - FOREIGN KEY, INT (1:1)
+  item_name - VARCHAR(255)
+  original_quantity - NUMERIC - KG (set to the linked Delivery's weight_received
+    at creation time, then never changed)
+  quantity_on_hand - NUMERIC - KG
+  active - BOOLEAN, DEFAULT true
 ```
 
 ## Layout
 
-- `/` — home page with navigation to suppliers and deliveries
+- `/` — home page with navigation to suppliers, deliveries, and stock
 - `/suppliers` — list, create, edit, and archive suppliers
-- `/deliveries` — list, create, edit, and archive deliveries (each linked to a supplier)
+- `/deliveries` — list, create, edit, and archive deliveries (each linked to a
+  supplier); supports submitting multiple items from one visit at once
+- `/stock` — read-only view of current active lots (item, supplier, delivery date,
+  original and remaining quantity)
 
 ## Roadmap (not being built yet — for orientation only)
 
-1. Add `Lot`, tied 1:1 to `Delivery`; basic inventory quantities. The delivery form
-   should let a user submit multiple items from a single visit at once (via a dynamic
-   "add another item" control), sharing one date/supplier — each item still becomes
-   its own separate `Delivery`/`Lot` pair under the hood, preserving the 1:1 mapping.
-   Draft schema:
-   ```
-   Lot
-     id - PRIMARY KEY, INT
-     delivery_id -> Delivery.id - FOREIGN KEY, INT
-     item_name - VARCHAR(255)
-     original_quantity - NUMERIC - KG (set to the linked Delivery's weight_received
-       at creation time, then never changed)
-     quantity_on_hand - NUMERIC - KG
-     active - BOOLEAN, DEFAULT true
-   ```
-   Lot creation is automatic — each Delivery item, when created, creates its paired
-   Lot in the same operation. Delivery and Lot lifecycles are independent: archiving
-   one does not archive the other. Delivery exists to record what came in; Lot exists
-   to track current stock. A page to view current stock (active Lots and their
-   quantity_on_hand) will also be needed.
-2. Yield/breakdown logic, waste categories, FEFO
-3. Scotweigh integration for sales data
-4. Security hardening: role-based DB access, audit trail
-5. Read-only AI agent for querying inventory
-6. Write-capable agent actions, gated by human confirmation
+1. Yield/breakdown logic, waste categories, FEFO
+2. Scotweigh integration for sales data
+3. Security hardening: role-based DB access, audit trail
+4. Read-only AI agent for querying inventory
+5. Write-capable agent actions, gated by human confirmation
