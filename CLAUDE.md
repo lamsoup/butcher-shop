@@ -96,7 +96,77 @@ Lot
 
 ## Roadmap (not being built yet — for orientation only)
 
-1. Yield/breakdown logic, waste categories, FEFO
+1. Yield/breakdown logic, waste categories, FEFO. Requires a `Product` table as the
+   canonical identity for sellable items — `Delivery` and `Lot` both reference it via
+   `product_id`, replacing free-text item names as the source of truth for "what is
+   this." Draft schema:
+   ```
+   Product
+     id - PRIMARY KEY, INT
+     name - VARCHAR(255)
+     product_code - INT, UNIQUE (matches the shop's existing product codes; manually
+       entered, not system-generated)
+     product_type - ENUM (BEEF, CHICKEN, PORK, LAMB, OTHER MEAT, BACON/SAUSAGES, MISC)
+     default_shelf_life_days - INT (used to pre-fill a new Lot's expiration_date;
+       user can override the computed date)
+     active - BOOLEAN, DEFAULT true
+   ```
+
+   Changes to `Delivery`: add `product_id -> Product.id` (FOREIGN KEY, INT) as the
+   real item identifier, selected via dropdown at intake. `description` becomes an
+   optional supplementary note (e.g. "extra lean", "bone-in") rather than the primary
+   identifier, so it's no longer required.
+
+   Changes to `Lot`: add `product_id -> Product.id` (FOREIGN KEY, INT), copied from
+   the linked Delivery's `product_id` (or set directly for breakdown output — see
+   below). Add `expiration_date - DATE`, pre-filled from
+   `Product.default_shelf_life_days` + creation date but user-editable. `delivery_id`
+   becomes nullable, since breakdown-derived lots don't have a `Delivery` — they
+   trace back through a `BreakdownEvent` instead (see `breakdown_event_id` below).
+
+   Breakdown itself is modeled as two new tables:
+   ```
+   BreakdownEvent
+     id - PRIMARY KEY, INT
+     date - DATE
+
+   BreakdownEventSource
+     id - PRIMARY KEY, INT
+     breakdown_event_id -> BreakdownEvent.id - FOREIGN KEY, INT
+     source_lot_id -> Lot.id - FOREIGN KEY, INT
+     quantity_taken - NUMERIC - KG
+   ```
+   `Lot` also gets: `breakdown_event_id -> BreakdownEvent.id - FOREIGN KEY, INT,
+   NULLABLE` (set on breakdown-derived lots instead of `delivery_id`).
+
+   How breakdown works: the user specifies a product and an amount to break down
+   (not a specific lot instance) — the system automatically resolves which lot(s) to
+   actually draw from via FEFO (oldest/soonest-expiring first), recording one
+   `BreakdownEventSource` row per lot drawn from. This lets a single breakdown event
+   span multiple source lots when one alone doesn't cover the requested amount, while
+   preserving full traceability. Draw-down is partial — the source lot's
+   `quantity_on_hand` is only reduced by the amount taken, not zeroed out; any
+   remaining stock stays sellable as-is.
+
+   The breakdown form itself has repeatable output rows (same pattern as the
+   multi-item delivery form), each with its own `Product` selection and weight,
+   since breakdown output is usually a different product than the input (e.g. a
+   whole chicken becomes breast/legs/wings). Each row becomes a new `Lot`, linked to
+   the `BreakdownEvent` via `breakdown_event_id`.
+
+   Waste, for now, is just a derived number — `quantity_used` (sum of that event's
+   `BreakdownEventSource.quantity_taken`) minus the sum of the output lots' weights —
+   with no dedicated storage or data entry. Categorizing *why* material was lost
+   (bone vs. spoilage vs. trim, etc.) is intentionally deferred to a later pass, to
+   avoid growing this phase too large at once.
+
+   A new stock summary page (alongside the existing `/stock/`, not replacing it)
+   groups and sums `quantity_on_hand` by `product_id`, computed at view time — giving
+   an at-a-glance product total (e.g. "Chicken Breast — 16kg") without losing the
+   underlying per-batch traceability that `/stock/` already provides.
+
+   Units stay weight-based (KG) throughout — no unit-count tracking (e.g. "8 birds")
+   yet; that's deferred to later in the project.
 2. Scotweigh integration for sales data
 3. Security hardening: role-based DB access, audit trail
 4. Read-only AI agent for querying inventory
