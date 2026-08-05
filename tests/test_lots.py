@@ -1,8 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
-from models import Delivery
+from models import Delivery, ProductType
 from services.lots import create_lot, list_lots, list_lots_with_context
+from services.products import create_product
 from services.suppliers import create_supplier
 
 
@@ -15,14 +16,25 @@ def _make_supplier(session, name="Acme Meats"):
     )
 
 
-def _make_delivery(session, supplier_id, description="Beef sides"):
+def _make_product(session, name="Beef Sides", product_code=4000):
+    return create_product(
+        session,
+        name=name,
+        product_code=product_code,
+        product_type=ProductType.BEEF,
+        default_shelf_life_days=10,
+    )
+
+
+def _make_delivery(session, supplier_id, product_id):
     # Inserted directly (bypassing services.deliveries.create_delivery) so these
     # tests exercise Lot operations in isolation, unaffected by create_delivery's
     # automatic paired-Lot creation.
     delivery = Delivery(
         supplier_id=supplier_id,
+        product_id=product_id,
         date=date(2026, 7, 16),
-        description=description,
+        description="Beef sides",
         weight_received=Decimal("50"),
     )
     session.add(delivery)
@@ -33,31 +45,43 @@ def _make_delivery(session, supplier_id, description="Beef sides"):
 
 def test_create_lot(session):
     supplier = _make_supplier(session)
-    delivery = _make_delivery(session, supplier.id)
+    product = _make_product(session)
+    delivery = _make_delivery(session, supplier.id, product.id)
 
     lot = create_lot(
         session,
         delivery_id=delivery.id,
-        item_name=delivery.description,
+        product_id=product.id,
+        expiration_date=date(2026, 7, 26),
         original_quantity=delivery.weight_received,
     )
 
     assert lot.id is not None
     assert lot.delivery_id == delivery.id
-    assert lot.item_name == "Beef sides"
+    assert lot.product_id == product.id
+    assert lot.expiration_date == date(2026, 7, 26)
     assert lot.quantity_on_hand == lot.original_quantity == Decimal("50")
     assert lot.active is True
 
 
 def test_list_lots_returns_only_active(session):
     supplier = _make_supplier(session)
-    delivery = _make_delivery(session, supplier.id)
+    product = _make_product(session)
+    delivery = _make_delivery(session, supplier.id, product.id)
 
     active = create_lot(
-        session, delivery_id=delivery.id, item_name="Beef", original_quantity=Decimal("50")
+        session,
+        delivery_id=delivery.id,
+        product_id=product.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
     )
     inactive = create_lot(
-        session, delivery_id=delivery.id, item_name="Pork", original_quantity=Decimal("30")
+        session,
+        delivery_id=delivery.id,
+        product_id=product.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("30"),
     )
     inactive.active = False
     session.add(inactive)
@@ -71,14 +95,24 @@ def test_list_lots_returns_only_active(session):
 
 def test_list_lots_filters_by_delivery_id(session):
     supplier = _make_supplier(session)
-    delivery_a = _make_delivery(session, supplier.id, description="Beef")
-    delivery_b = _make_delivery(session, supplier.id, description="Pork")
+    product_beef = _make_product(session, name="Beef", product_code=4001)
+    product_pork = _make_product(session, name="Pork", product_code=4002)
+    delivery_a = _make_delivery(session, supplier.id, product_beef.id)
+    delivery_b = _make_delivery(session, supplier.id, product_pork.id)
 
     lot_a = create_lot(
-        session, delivery_id=delivery_a.id, item_name="Beef", original_quantity=Decimal("50")
+        session,
+        delivery_id=delivery_a.id,
+        product_id=product_beef.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
     )
     lot_b = create_lot(
-        session, delivery_id=delivery_b.id, item_name="Pork", original_quantity=Decimal("30")
+        session,
+        delivery_id=delivery_b.id,
+        product_id=product_pork.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("30"),
     )
 
     lots = list_lots(session, delivery_id=delivery_a.id)
@@ -90,14 +124,24 @@ def test_list_lots_filters_by_delivery_id(session):
 def test_list_lots_filters_by_supplier_id(session):
     supplier_a = _make_supplier(session, name="Acme Meats")
     supplier_b = _make_supplier(session, name="Best Butchers")
-    delivery_a = _make_delivery(session, supplier_a.id, description="Beef")
-    delivery_b = _make_delivery(session, supplier_b.id, description="Pork")
+    product_beef = _make_product(session, name="Beef", product_code=4003)
+    product_pork = _make_product(session, name="Pork", product_code=4004)
+    delivery_a = _make_delivery(session, supplier_a.id, product_beef.id)
+    delivery_b = _make_delivery(session, supplier_b.id, product_pork.id)
 
     lot_a = create_lot(
-        session, delivery_id=delivery_a.id, item_name="Beef", original_quantity=Decimal("50")
+        session,
+        delivery_id=delivery_a.id,
+        product_id=product_beef.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
     )
     lot_b = create_lot(
-        session, delivery_id=delivery_b.id, item_name="Pork", original_quantity=Decimal("30")
+        session,
+        delivery_id=delivery_b.id,
+        product_id=product_pork.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("30"),
     )
 
     lots = list_lots(session, supplier_id=supplier_a.id)
@@ -106,17 +150,22 @@ def test_list_lots_filters_by_supplier_id(session):
     assert lot_b not in lots
 
 
-def test_list_lots_with_context_includes_delivery_and_supplier(session):
+def test_list_lots_with_context_includes_delivery_supplier_and_product(session):
     supplier = _make_supplier(session, name="Acme Meats")
-    delivery = _make_delivery(session, supplier.id, description="Beef")
+    product = _make_product(session, name="Beef", product_code=4005)
+    delivery = _make_delivery(session, supplier.id, product.id)
     create_lot(
-        session, delivery_id=delivery.id, item_name="Beef", original_quantity=Decimal("50")
+        session,
+        delivery_id=delivery.id,
+        product_id=product.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
     )
 
     rows = list_lots_with_context(session)
 
     assert len(rows) == 1
     row = rows[0]
-    assert row.Lot.item_name == "Beef"
+    assert row.Product.name == "Beef"
     assert row.Delivery.id == delivery.id
     assert row.Supplier.name == "Acme Meats"

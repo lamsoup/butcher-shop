@@ -21,6 +21,11 @@
             <td>{{ old.supplier_id }}</td>
             <td>{{ new.supplier_id }}</td>
         </tr>
+        <tr class="{{ 'changed' if old.product_id != new.product_id }}">
+            <td>Product ID</td>
+            <td>{{ old.product_id }}</td>
+            <td>{{ new.product_id }}</td>
+        </tr>
         <tr class="{{ 'changed' if old.date != new.date }}">
             <td>Date</td>
             <td>{{ old.date }}</td>
@@ -41,6 +46,7 @@
 
 <form method="post" action="/deliveries/{{ delivery_id }}/edit/confirm">
     <input type="hidden" name="supplier_id" value="{{ new.supplier_id }}">
+    <input type="hidden" name="product_id" value="{{ new.product_id }}">
     <input type="hidden" name="date" value="{{ new.date }}">
     <input type="hidden" name="description" value="{{ new.description }}">
     <input type="hidden" name="weight_received" value="{{ new.weight_received }}">

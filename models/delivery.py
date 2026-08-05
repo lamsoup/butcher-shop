@@ -10,7 +10,8 @@ class Delivery(SQLModel, table=True):
 
     id: Optional[int] = Field(default=None, primary_key=True)
     supplier_id: int = Field(foreign_key="suppliers.id")
+    product_id: int = Field(foreign_key="products.id")
     date: date_
-    description: str = Field(max_length=255)
+    description: Optional[str] = Field(default=None, max_length=255)
     weight_received: Decimal
     active: bool = Field(default=True)

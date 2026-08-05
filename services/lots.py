@@ -1,20 +1,23 @@
+from datetime import date as date_
 from decimal import Decimal
 
 from sqlmodel import Session, select
 
-from models import Delivery, Lot, Supplier
+from models import Delivery, Lot, Product, Supplier
 
 
 def create_lot(
     session: Session,
     delivery_id: int,
-    item_name: str,
+    product_id: int,
+    expiration_date: date_,
     original_quantity: Decimal,
     commit: bool = True,
 ) -> Lot:
     lot = Lot(
         delivery_id=delivery_id,
-        item_name=item_name,
+        product_id=product_id,
+        expiration_date=expiration_date,
         original_quantity=original_quantity,
         quantity_on_hand=original_quantity,
     )
@@ -44,9 +47,10 @@ def list_lots(
 
 def list_lots_with_context(session: Session):
     query = (
-        select(Lot, Delivery, Supplier)
+        select(Lot, Delivery, Supplier, Product)
         .join(Delivery, Lot.delivery_id == Delivery.id)
         .join(Supplier, Delivery.supplier_id == Supplier.id)
+        .join(Product, Lot.product_id == Product.id)
         .where(Lot.active == True)
     )
     return session.exec(query).all()

@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -13,6 +14,7 @@ from services.deliveries import (
     list_deliveries,
     update_delivery,
 )
+from services.products import get_product, list_products
 from services.suppliers import get_supplier, list_suppliers
 from templates import templates
 
@@ -30,8 +32,9 @@ def list_deliveries_page(request: Request, session: Session = Depends(get_sessio
 @router.get("/new")
 def new_delivery_page(request: Request, session: Session = Depends(get_session)):
     suppliers = list_suppliers(session)
+    products = list_products(session)
     return templates.TemplateResponse(
-        request, "deliveries/form.html", {"suppliers": suppliers}
+        request, "deliveries/form.html", {"suppliers": suppliers, "products": products}
     )
 
 
@@ -39,22 +42,33 @@ def new_delivery_page(request: Request, session: Session = Depends(get_session))
 def create_delivery_endpoint(
     supplier_id: int = Form(...),
     delivery_date: date = Form(..., alias="date"),
+    product_id: list[int] = Form(...),
     description: list[str] = Form(...),
     weight_received: list[Decimal] = Form(...),
+    expiration_date: list[date] = Form(...),
     session: Session = Depends(get_session),
 ):
-    if len(description) != len(weight_received):
+    if not (
+        len(product_id)
+        == len(description)
+        == len(weight_received)
+        == len(expiration_date)
+    ):
         raise HTTPException(
             status_code=400,
-            detail="Mismatched number of item descriptions and weights submitted",
+            detail="Mismatched number of items submitted",
         )
-    for item_description, item_weight in zip(description, weight_received):
+    for item_product_id, item_description, item_weight, item_expiration in zip(
+        product_id, description, weight_received, expiration_date
+    ):
         create_delivery(
             session,
             supplier_id=supplier_id,
+            product_id=item_product_id,
             delivery_date=delivery_date,
-            description=item_description,
+            description=item_description or None,
             weight_received=item_weight,
+            expiration_date=item_expiration,
         )
     return RedirectResponse(url="/deliveries/", status_code=303)
 
@@ -71,10 +85,15 @@ def edit_delivery_page(
         current_supplier = get_supplier(session, delivery.supplier_id)
         if current_supplier is not None:
             suppliers = [current_supplier, *suppliers]
+    products = list_products(session)
+    if not any(product.id == delivery.product_id for product in products):
+        current_product = get_product(session, delivery.product_id)
+        if current_product is not None:
+            products = [current_product, *products]
     return templates.TemplateResponse(
         request,
         "deliveries/edit.html",
-        {"delivery": delivery, "suppliers": suppliers},
+        {"delivery": delivery, "suppliers": suppliers, "products": products},
     )
 
 
@@ -83,8 +102,9 @@ def review_delivery_edit(
     delivery_id: int,
     request: Request,
     supplier_id: int = Form(...),
+    product_id: int = Form(...),
     delivery_date: date = Form(..., alias="date"),
-    description: str = Form(...),
+    description: str = Form(""),
     weight_received: Decimal = Form(...),
     session: Session = Depends(get_session),
 ):
@@ -93,8 +113,9 @@ def review_delivery_edit(
         raise HTTPException(status_code=404, detail="Delivery not found")
     new = {
         "supplier_id": supplier_id,
+        "product_id": product_id,
         "date": delivery_date,
-        "description": description,
+        "description": description or None,
         "weight_received": weight_received,
     }
     return templates.TemplateResponse(
@@ -108,8 +129,9 @@ def review_delivery_edit(
 def confirm_delivery_edit(
     delivery_id: int,
     supplier_id: int = Form(...),
+    product_id: int = Form(...),
     delivery_date: date = Form(..., alias="date"),
-    description: str = Form(...),
+    description: str = Form(""),
     weight_received: Decimal = Form(...),
     session: Session = Depends(get_session),
 ):
@@ -117,8 +139,9 @@ def confirm_delivery_edit(
         session,
         delivery_id,
         supplier_id=supplier_id,
+        product_id=product_id,
         delivery_date=delivery_date,
-        description=description,
+        description=description or None,
         weight_received=weight_received,
     )
     return RedirectResponse(url="/deliveries/", status_code=303)
