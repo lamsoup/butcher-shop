@@ -11,7 +11,7 @@ from services.deliveries import (
     archive_delivery,
     create_delivery,
     get_delivery,
-    list_deliveries,
+    list_deliveries_with_context,
     update_delivery,
 )
 from services.products import get_product, list_products
@@ -23,10 +23,8 @@ router = APIRouter(prefix="/deliveries", tags=["deliveries"])
 
 @router.get("/")
 def list_deliveries_page(request: Request, session: Session = Depends(get_session)):
-    deliveries = list_deliveries(session)
-    return templates.TemplateResponse(
-        request, "deliveries/list.html", {"deliveries": deliveries}
-    )
+    rows = list_deliveries_with_context(session)
+    return templates.TemplateResponse(request, "deliveries/list.html", {"rows": rows})
 
 
 @router.get("/new")

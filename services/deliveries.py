@@ -4,7 +4,7 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from models import Delivery
+from models import Delivery, Product, Supplier
 from services.delivery_intake import create_delivery_with_lot
 
 
@@ -30,6 +30,16 @@ def create_delivery(
 
 def list_deliveries(session: Session) -> list[Delivery]:
     return session.exec(select(Delivery).where(Delivery.active == True)).all()
+
+
+def list_deliveries_with_context(session: Session):
+    query = (
+        select(Delivery, Supplier, Product)
+        .join(Supplier, Delivery.supplier_id == Supplier.id)
+        .join(Product, Delivery.product_id == Product.id)
+        .where(Delivery.active == True)
+    )
+    return session.exec(query).all()
 
 
 def get_delivery(session: Session, delivery_id: int) -> Delivery | None:
