@@ -53,6 +53,7 @@ def edit_supplier_page(
     )
 
 
+# step 1 of edit: shows an old-vs-new diff, doesn't save anything yet
 @router.post("/{supplier_id}/edit")
 def review_supplier_edit(
     supplier_id: int,
@@ -77,6 +78,7 @@ def review_supplier_edit(
     )
 
 
+# step 2 of edit: user confirmed the diff, actually save it now
 @router.post("/{supplier_id}/edit/confirm")
 def confirm_supplier_edit(
     supplier_id: int,

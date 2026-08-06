@@ -11,6 +11,7 @@ app.include_router(deliveries.router)
 app.include_router(lots.router)
 
 
+# landing page, just links out to the other sections
 @app.get("/")
 def home(request: Request):
     return templates.TemplateResponse(request, "index.html", {})

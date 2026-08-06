@@ -8,6 +8,7 @@ from models import Delivery, Product, Supplier
 from services.delivery_intake import create_delivery_with_lot
 
 
+# creates a delivery and its paired lot together, see delivery_intake for the transaction
 def create_delivery(
     session: Session,
     supplier_id: int,
@@ -28,10 +29,12 @@ def create_delivery(
     )
 
 
+# lists active deliveries, raw rows only (no supplier/product names)
 def list_deliveries(session: Session) -> list[Delivery]:
     return session.exec(select(Delivery).where(Delivery.active == True)).all()
 
 
+# lists active deliveries with supplier and product joined in for display
 def list_deliveries_with_context(session: Session):
     query = (
         select(Delivery, Supplier, Product)
@@ -46,6 +49,7 @@ def get_delivery(session: Session, delivery_id: int) -> Delivery | None:
     return session.get(Delivery, delivery_id)
 
 
+# overwrites a delivery's fields in place; does not touch its already-created lot
 def update_delivery(
     session: Session,
     delivery_id: int,
@@ -67,6 +71,7 @@ def update_delivery(
     return delivery
 
 
+# soft-delete only, never remove a delivery row outright
 def archive_delivery(session: Session, delivery_id: int) -> Delivery:
     delivery = session.get(Delivery, delivery_id)
     delivery.active = False

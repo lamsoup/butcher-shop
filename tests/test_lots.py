@@ -7,6 +7,7 @@ from services.products import create_product
 from services.suppliers import create_supplier
 
 
+# name is a param since some tests need two distinct suppliers
 def _make_supplier(session, name="Acme Meats"):
     return create_supplier(
         session,
@@ -16,6 +17,7 @@ def _make_supplier(session, name="Acme Meats"):
     )
 
 
+# name/product_code are params since some tests need two distinct products
 def _make_product(session, name="Beef Sides", product_code=4000):
     return create_product(
         session,
@@ -27,9 +29,7 @@ def _make_product(session, name="Beef Sides", product_code=4000):
 
 
 def _make_delivery(session, supplier_id, product_id):
-    # Inserted directly (bypassing services.deliveries.create_delivery) so these
-    # tests exercise Lot operations in isolation, unaffected by create_delivery's
-    # automatic paired-Lot creation.
+    # inserted directly, not via create_delivery, so it doesn't also auto-create a lot
     delivery = Delivery(
         supplier_id=supplier_id,
         product_id=product_id,

@@ -13,6 +13,7 @@ from services.products import create_product
 from services.suppliers import create_supplier
 
 
+# shared test fixture, most delivery tests need a supplier to attach to
 def _make_supplier(session):
     return create_supplier(
         session,
@@ -22,6 +23,7 @@ def _make_supplier(session):
     )
 
 
+# product_code is unique, so tests that need two products must pass different codes
 def _make_product(session, product_code=2000):
     return create_product(
         session,

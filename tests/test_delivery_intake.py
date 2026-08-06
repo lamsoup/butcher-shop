@@ -8,6 +8,7 @@ from services.products import create_product
 from services.suppliers import create_supplier
 
 
+# shared test fixtures for the one integration test below
 def _make_supplier(session):
     return create_supplier(
         session,

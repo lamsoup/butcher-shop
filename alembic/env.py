@@ -20,6 +20,7 @@ config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = SQLModel.metadata
 
 
+# generates SQL as text instead of running it, for when there's no live db connection
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
@@ -33,6 +34,7 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+# the normal path: connects to the real db and applies migrations directly
 def run_migrations_online() -> None:
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),

@@ -5,6 +5,7 @@ from sqlmodel.pool import StaticPool
 import models  # noqa: F401  (registers tables on SQLModel.metadata)
 
 
+# fresh in-memory sqlite db per test, so tests can't leak state into each other
 @pytest.fixture
 def session():
     engine = create_engine(

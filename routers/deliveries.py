@@ -36,6 +36,8 @@ def new_delivery_page(request: Request, session: Session = Depends(get_session))
     )
 
 
+# the form submits one item row per product/description/weight/expiration, all
+# under the same field name, so each shows up here as a same-length list
 @router.post("/")
 def create_delivery_endpoint(
     supplier_id: int = Form(...),
@@ -56,6 +58,7 @@ def create_delivery_endpoint(
             status_code=400,
             detail="Mismatched number of items submitted",
         )
+    # zip pairs each row's values back up by position; one delivery+lot per row
     for item_product_id, item_description, item_weight, item_expiration in zip(
         product_id, description, weight_received, expiration_date
     ):
@@ -64,7 +67,7 @@ def create_delivery_endpoint(
             supplier_id=supplier_id,
             product_id=item_product_id,
             delivery_date=delivery_date,
-            description=item_description or None,
+            description=item_description or None,  # blank input -> optional None
             weight_received=item_weight,
             expiration_date=item_expiration,
         )
@@ -79,6 +82,8 @@ def edit_delivery_page(
     if delivery is None:
         raise HTTPException(status_code=404, detail="Delivery not found")
     suppliers = list_suppliers(session)
+    # if this delivery's supplier/product got archived since, add it back in so
+    # the dropdown still shows the current selection instead of silently changing it
     if not any(supplier.id == delivery.supplier_id for supplier in suppliers):
         current_supplier = get_supplier(session, delivery.supplier_id)
         if current_supplier is not None:
@@ -95,6 +100,7 @@ def edit_delivery_page(
     )
 
 
+# step 1 of edit: shows an old-vs-new diff, doesn't save anything yet
 @router.post("/{delivery_id}/edit")
 def review_delivery_edit(
     delivery_id: int,
@@ -123,6 +129,7 @@ def review_delivery_edit(
     )
 
 
+# step 2 of edit: user confirmed the diff, actually save it now
 @router.post("/{delivery_id}/edit/confirm")
 def confirm_delivery_edit(
     delivery_id: int,

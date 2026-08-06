@@ -3,6 +3,7 @@ from sqlmodel import Session, select
 from models import Product, ProductType
 
 
+# creates a new product
 def create_product(
     session: Session,
     name: str,
@@ -22,6 +23,7 @@ def create_product(
     return product
 
 
+# lists active products only
 def list_products(session: Session) -> list[Product]:
     return session.exec(select(Product).where(Product.active == True)).all()
 
@@ -30,6 +32,7 @@ def get_product(session: Session, product_id: int) -> Product | None:
     return session.get(Product, product_id)
 
 
+# overwrites a product's fields in place
 def update_product(
     session: Session,
     product_id: int,
@@ -49,6 +52,7 @@ def update_product(
     return product
 
 
+# soft-delete only, never remove a product row outright
 def archive_product(session: Session, product_id: int) -> Product:
     product = session.get(Product, product_id)
     product.active = False

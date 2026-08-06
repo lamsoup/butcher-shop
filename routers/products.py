@@ -63,6 +63,7 @@ def edit_product_page(
     )
 
 
+# step 1 of edit: shows an old-vs-new diff, doesn't save anything yet
 @router.post("/{product_id}/edit")
 def review_product_edit(
     product_id: int,
@@ -89,6 +90,7 @@ def review_product_edit(
     )
 
 
+# step 2 of edit: user confirmed the diff, actually save it now
 @router.post("/{product_id}/edit/confirm")
 def confirm_product_edit(
     product_id: int,

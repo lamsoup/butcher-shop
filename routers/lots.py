@@ -8,6 +8,7 @@ from templates import templates
 router = APIRouter(prefix="/stock", tags=["stock"])
 
 
+# read-only stock view, one row per active lot
 @router.get("/")
 def list_stock_page(request: Request, session: Session = Depends(get_session)):
     rows = list_lots_with_context(session)
