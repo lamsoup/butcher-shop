@@ -5,7 +5,14 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
-from models import Delivery, Lot, Product, Supplier  # noqa: F401  (registers tables on SQLModel.metadata)
+from models import (  # noqa: F401  (registers tables on SQLModel.metadata)
+    BreakdownEvent,
+    BreakdownEventSource,
+    Delivery,
+    Lot,
+    Product,
+    Supplier,
+)
 
 config = context.config
 
