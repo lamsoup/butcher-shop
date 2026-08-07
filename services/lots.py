@@ -4,7 +4,7 @@ from typing import Optional
 
 from sqlmodel import Session, select
 
-from models import Delivery, Lot, Product, Supplier
+from models import BreakdownEventSource, Delivery, Lot, Product, Supplier
 
 
 # creates a lot for either a delivery item or a breakdown output row
@@ -56,14 +56,54 @@ def list_lots(
     return session.exec(query).all()
 
 
-# lists active lots along with their delivery, supplier, and product for the stock page
+# one source lot's origin: either its own delivery, or (if it's itself
+# breakdown-derived) a plain "from breakdown" marker - doesn't recurse further
+def _lot_origin(session: Session, lot: Lot):
+    if lot.delivery_id is not None:
+        delivery = session.get(Delivery, lot.delivery_id)
+        supplier = session.get(Supplier, delivery.supplier_id)
+        return (supplier.name, delivery.date)
+    return ("from breakdown", None)
+
+
+# a breakdown-derived lot can trace back to several source lots at once (FEFO
+# can span multiple), so its origin is only well-defined when they all agree -
+# otherwise it's shown as "Multiple" rather than picking one arbitrarily
+def _breakdown_lot_origin(session: Session, breakdown_event_id: int):
+    sources = session.exec(
+        select(BreakdownEventSource).where(
+            BreakdownEventSource.breakdown_event_id == breakdown_event_id
+        )
+    ).all()
+    origins = set()
+    for source in sources:
+        source_lot = session.get(Lot, source.source_lot_id)
+        origins.add(_lot_origin(session, source_lot))
+    if len(origins) == 1:
+        return next(iter(origins))
+    return ("Multiple", "Multiple")
+
+
+# lists active lots for the stock page, each with its product and resolved
+# supplier/delivery-date display (breakdown-derived lots have no Delivery of
+# their own, so their origin is traced through their source lots instead)
 def list_lots_with_context(session: Session):
-    # two-hop join to reach Supplier, since Lot only stores delivery_id
-    query = (
-        select(Lot, Delivery, Supplier, Product)
-        .join(Delivery, Lot.delivery_id == Delivery.id)
-        .join(Supplier, Delivery.supplier_id == Supplier.id)
-        .join(Product, Lot.product_id == Product.id)
-        .where(Lot.active == True)
-    )
-    return session.exec(query).all()
+    lots = session.exec(select(Lot).where(Lot.active == True)).all()
+    rows = []
+    for lot in lots:
+        product = session.get(Product, lot.product_id)
+        if lot.delivery_id is not None:
+            supplier_name, delivery_date = _lot_origin(session, lot)
+        else:
+            supplier_name, delivery_date = _breakdown_lot_origin(
+                session, lot.breakdown_event_id
+            )
+        rows.append(
+            {
+                "lot": lot,
+                "product": product,
+                "supplier_name": supplier_name,
+                "delivery_date": delivery_date,
+            }
+        )
+    return rows

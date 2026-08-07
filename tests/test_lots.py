@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from models import Delivery, ProductType
+from services.breakdown_events import create_breakdown_event
 from services.lots import create_lot, list_lots, list_lots_with_context
 from services.products import create_product
 from services.suppliers import create_supplier
@@ -190,6 +191,136 @@ def test_list_lots_with_context_includes_delivery_supplier_and_product(session):
 
     assert len(rows) == 1
     row = rows[0]
-    assert row.Product.name == "Beef"
-    assert row.Delivery.id == delivery.id
-    assert row.Supplier.name == "Acme Meats"
+    assert row["product"].name == "Beef"
+    assert row["delivery_date"] == delivery.date
+    assert row["supplier_name"] == "Acme Meats"
+
+
+def test_list_lots_with_context_traces_breakdown_lot_to_single_origin(session):
+    supplier = _make_supplier(session, name="Acme Meats")
+    whole = _make_product(session, name="Whole Chicken", product_code=4006)
+    breast = _make_product(session, name="Chicken Breast", product_code=4007)
+    delivery = _make_delivery(session, supplier.id, whole.id)
+    create_lot(
+        session,
+        delivery_id=delivery.id,
+        product_id=whole.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
+    )
+
+    create_breakdown_event(
+        session,
+        breakdown_date=date(2026, 7, 17),
+        product_id=whole.id,
+        requested_quantity=Decimal("20"),
+        output_items=[
+            {
+                "product_id": breast.id,
+                "weight": Decimal("15"),
+                "expiration_date": date(2026, 7, 24),
+            }
+        ],
+    )
+
+    rows = list_lots_with_context(session)
+    output_row = next(row for row in rows if row["product"].name == "Chicken Breast")
+
+    assert output_row["supplier_name"] == "Acme Meats"
+    assert output_row["delivery_date"] == delivery.date
+
+
+def test_list_lots_with_context_shows_multiple_when_sources_differ(session):
+    supplier_a = _make_supplier(session, name="Acme Meats")
+    supplier_b = _make_supplier(session, name="Best Butchers")
+    whole = _make_product(session, name="Whole Chicken", product_code=4008)
+    breast = _make_product(session, name="Chicken Breast", product_code=4009)
+    delivery_a = _make_delivery(session, supplier_a.id, whole.id)
+    delivery_b = _make_delivery(session, supplier_b.id, whole.id)
+    create_lot(
+        session,
+        delivery_id=delivery_a.id,
+        product_id=whole.id,
+        expiration_date=date(2026, 7, 20),
+        original_quantity=Decimal("10"),
+    )
+    create_lot(
+        session,
+        delivery_id=delivery_b.id,
+        product_id=whole.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("10"),
+    )
+
+    # requesting 15kg spans both lots (10 from the soonest-expiring, 5 from the other)
+    create_breakdown_event(
+        session,
+        breakdown_date=date(2026, 7, 17),
+        product_id=whole.id,
+        requested_quantity=Decimal("15"),
+        output_items=[
+            {
+                "product_id": breast.id,
+                "weight": Decimal("10"),
+                "expiration_date": date(2026, 7, 24),
+            }
+        ],
+    )
+
+    rows = list_lots_with_context(session)
+    output_row = next(row for row in rows if row["product"].name == "Chicken Breast")
+
+    assert output_row["supplier_name"] == "Multiple"
+    assert output_row["delivery_date"] == "Multiple"
+
+
+def test_list_lots_with_context_shows_from_breakdown_for_second_generation_lot(
+    session,
+):
+    supplier = _make_supplier(session, name="Acme Meats")
+    whole = _make_product(session, name="Whole Chicken", product_code=4010)
+    breast = _make_product(session, name="Chicken Breast", product_code=4011)
+    tenders = _make_product(session, name="Chicken Tenders", product_code=4012)
+    delivery = _make_delivery(session, supplier.id, whole.id)
+    create_lot(
+        session,
+        delivery_id=delivery.id,
+        product_id=whole.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
+    )
+
+    # first generation: whole chicken -> breast
+    create_breakdown_event(
+        session,
+        breakdown_date=date(2026, 7, 17),
+        product_id=whole.id,
+        requested_quantity=Decimal("20"),
+        output_items=[
+            {
+                "product_id": breast.id,
+                "weight": Decimal("15"),
+                "expiration_date": date(2026, 7, 24),
+            }
+        ],
+    )
+    # second generation: breast -> tenders, source lot has no Delivery of its own
+    create_breakdown_event(
+        session,
+        breakdown_date=date(2026, 7, 18),
+        product_id=breast.id,
+        requested_quantity=Decimal("15"),
+        output_items=[
+            {
+                "product_id": tenders.id,
+                "weight": Decimal("10"),
+                "expiration_date": date(2026, 7, 23),
+            }
+        ],
+    )
+
+    rows = list_lots_with_context(session)
+    output_row = next(row for row in rows if row["product"].name == "Chicken Tenders")
+
+    assert output_row["supplier_name"] == "from breakdown"
+    assert output_row["delivery_date"] is None

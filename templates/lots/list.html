@@ -3,6 +3,9 @@
 {% block title %}Stock{% endblock %}
 
 {% block content %}
+<style>
+    .expired { background-color: #ffd6d6; }
+</style>
 <h1>Stock</h1>
 <table>
     <thead>
@@ -16,12 +19,17 @@
     </thead>
     <tbody>
         {% for row in rows %}
-        <tr>
-            <td>{{ row.Product.name }}</td>
-            <td>{{ row.Supplier.name }}</td>
-            <td>{{ row.Delivery.date }}</td>
-            <td>{{ row.Lot.original_quantity }}</td>
-            <td>{{ row.Lot.quantity_on_hand }}</td>
+        <tr{% if row.lot.expiration_date < today and row.lot.quantity_on_hand > 0 %} class="expired"{% endif %}>
+            <td>{{ row.product.name }}</td>
+            <td>{{ row.supplier_name }}</td>
+            <td>{{ row.delivery_date if row.delivery_date else "—" }}</td>
+            <td>{{ row.lot.original_quantity }}</td>
+            <td>
+                {{ row.lot.quantity_on_hand }}
+                {% if row.lot.expiration_date < today and row.lot.quantity_on_hand > 0 %}
+                <strong>(expired)</strong>
+                {% endif %}
+            </td>
         </tr>
         {% else %}
         <tr>
