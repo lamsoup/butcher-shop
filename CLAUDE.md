@@ -8,8 +8,10 @@ deliveries, so current stock can be tracked.
 Phase 3 of the butcher shop inventory system adds yield/waste/FEFO logic. This is
 being delivered in three staged PRs. PR 1 (done) adds a `Product` table as the
 canonical identity for sellable items, and links `Delivery`/`Lot` to it, replacing
-free-text item names as the source of truth. PR 2 and PR 3 (breakdown events, FEFO
-draw-down, and a product-level stock summary page) are still ahead — see Roadmap.
+free-text item names as the source of truth. PR 2 (done) adds `BreakdownEvent`/
+`BreakdownEventSource` and FEFO draw-down — breaking a product down into one or
+more output products, automatically drawing from the soonest-expiring stock. PR 3
+(a product-level stock summary page) is still ahead — see Roadmap.
 
 ## Stack
 
@@ -40,14 +42,23 @@ Build:
 - A `deliveries` table, each linked to one supplier and one product, with full CRUD
   (create, list, update, and archive via the `active` flag)
 - A minimal form/page for suppliers, products, and deliveries
-- A `lots` table, tied 1:1 to `deliveries` — created automatically alongside each
-  delivery item, with create/list only (no update/archive yet)
+- A `lots` table, created automatically alongside each delivery item or breakdown
+  output item, with create/list only (no update/archive yet)
 - The delivery form supports submitting multiple items from one visit at once, each
   with its own product selection, becoming its own separate delivery/lot pair
-- A stock view page showing current active lots
+- A stock view page showing current active lots (delivery- and breakdown-derived),
+  flagging any that are past their expiration date but still have stock on hand
+- `breakdown_events`/`breakdown_event_sources` tables — breaking a product down into
+  one or more output products, drawing from source lots via FEFO
+- A breakdown form/page: pick a product + amount to break down, plus repeatable
+  output rows (product + weight), with a review step showing which lot(s) FEFO will
+  draw from before committing
+- A breakdowns list page showing each event's input product, quantity used, and
+  derived waste
 
 Don't build:
-- Sub-cuts, transformations, waste tracking, yield %, FEFO logic, breakdown events
+- Waste categorization (why material was lost — bone, spoilage, trim, etc.) or a
+  stored/computed yield % field — waste stays a simple derived number for now
 - Authentication
 - POS/Scotweigh integration
 - Any AI agent features
@@ -98,15 +109,28 @@ Delivery
 
 Lot
   id - PRIMARY KEY, INT
-  delivery_id -> Delivery.id - FOREIGN KEY, INT (1:1)
+  delivery_id -> Delivery.id - FOREIGN KEY, INT, NULLABLE
+  breakdown_event_id -> BreakdownEvent.id - FOREIGN KEY, INT, NULLABLE
+    (exactly one of delivery_id/breakdown_event_id is set, enforced in
+    application code — see services/lots.py:create_lot)
   product_id -> Product.id - FOREIGN KEY, INT (copied from the linked Delivery's
-    product_id at creation time)
+    product_id, or set directly for breakdown output)
   expiration_date - DATE (pre-filled from Product.default_shelf_life_days +
-    delivery date, user-editable)
-  original_quantity - NUMERIC - KG (set to the linked Delivery's weight_received
-    at creation time, then never changed)
+    delivery/breakdown date, user-editable)
+  original_quantity - NUMERIC - KG (set once at creation, then never changed)
   quantity_on_hand - NUMERIC - KG
   active - BOOLEAN, DEFAULT true
+
+BreakdownEvent
+  id - PRIMARY KEY, INT
+  date - DATE
+
+BreakdownEventSource
+  id - PRIMARY KEY, INT
+  breakdown_event_id -> BreakdownEvent.id - FOREIGN KEY, INT
+  source_lot_id -> Lot.id - FOREIGN KEY, INT
+  quantity_taken - NUMERIC - KG (amount drawn from this lot; the lot's
+    quantity_on_hand is reduced by this amount, not zeroed out)
 ```
 
 ## Layout
@@ -116,67 +140,20 @@ Lot
 - `/products` — list, create, edit, and archive products
 - `/deliveries` — list, create, edit, and archive deliveries (each linked to a
   supplier and a product); supports submitting multiple items from one visit at once
+- `/breakdowns` — list breakdown events; create a new one by picking a product +
+  amount to break down and one or more output items, with a review step showing
+  which lot(s) FEFO will draw from before it's committed
 - `/stock` — read-only view of current active lots (item, supplier, delivery date,
-  original and remaining quantity)
+  original and remaining quantity), including breakdown-derived lots; flags lots
+  that are past their expiration date but still have stock on hand
 
 ## Roadmap (not being built yet — for orientation only)
 
-1. Yield/breakdown logic, waste categories, FEFO. The `Product` table and the
-   `Delivery`/`Lot` schema changes this depends on are already built (see Schema
-   above) — what's left is breakdown events and FEFO draw-down.
-
-   Changes to `Lot`: `delivery_id` becomes nullable, since breakdown-derived lots
-   don't have a `Delivery` — they trace back through a `BreakdownEvent` instead (see
-   `breakdown_event_id` below). This nullability change lands together with
-   `breakdown_event_id` in the same migration, not before.
-
-   Breakdown itself is modeled as two new tables:
-   ```
-   BreakdownEvent
-     id - PRIMARY KEY, INT
-     date - DATE
-
-   BreakdownEventSource
-     id - PRIMARY KEY, INT
-     breakdown_event_id -> BreakdownEvent.id - FOREIGN KEY, INT
-     source_lot_id -> Lot.id - FOREIGN KEY, INT
-     quantity_taken - NUMERIC - KG
-   ```
-   `Lot` also gets: `breakdown_event_id -> BreakdownEvent.id - FOREIGN KEY, INT,
-   NULLABLE` (set on breakdown-derived lots instead of `delivery_id`).
-
-   How breakdown works: the user specifies a product and an amount to break down
-   (not a specific lot instance) — the system automatically resolves which lot(s) to
-   actually draw from via FEFO (oldest/soonest-expiring first), recording one
-   `BreakdownEventSource` row per lot drawn from. This lets a single breakdown event
-   span multiple source lots when one alone doesn't cover the requested amount, while
-   preserving full traceability. Draw-down is partial — the source lot's
-   `quantity_on_hand` is only reduced by the amount taken, not zeroed out; any
-   remaining stock stays sellable as-is.
-
-   FEFO eligibility and edge cases (decided, not yet built):
-   - Lots past their `expiration_date` with `quantity_on_hand > 0` are excluded from
-     FEFO auto-selection and should be flagged (e.g. surfaced in the UI/stock view)
-     rather than silently skipped.
-   - If the requested breakdown amount exceeds total available (non-expired) stock
-     for that product, the whole breakdown is rejected up front — validated before
-     creating anything, no partial fulfillment and no negative `quantity_on_hand`.
-
-   The breakdown form itself has repeatable output rows (same pattern as the
-   multi-item delivery form), each with its own `Product` selection and weight,
-   since breakdown output is usually a different product than the input (e.g. a
-   whole chicken becomes breast/legs/wings). Each row becomes a new `Lot`, linked to
-   the `BreakdownEvent` via `breakdown_event_id`.
-
-   Waste, for now, is just a derived number — `quantity_used` (sum of that event's
-   `BreakdownEventSource.quantity_taken`) minus the sum of the output lots' weights —
-   with no dedicated storage or data entry. Categorizing *why* material was lost
-   (bone vs. spoilage vs. trim, etc.) is intentionally deferred to a later pass, to
-   avoid growing this phase too large at once.
-
-   A new stock summary page (alongside the existing `/stock/`, not replacing it)
-   groups and sums `quantity_on_hand` by `product_id`, computed at view time — giving
-   an at-a-glance product total (e.g. "Chicken Breast — 16kg") without losing the
+1. Product-level stock summary page. `BreakdownEvent`/`BreakdownEventSource` and
+   FEFO draw-down are already built (see Schema and Layout above) — what's left is
+   a new page (alongside the existing `/stock/`, not replacing it) that groups and
+   sums `quantity_on_hand` by `product_id`, computed at view time — giving an
+   at-a-glance product total (e.g. "Chicken Breast — 16kg") without losing the
    underlying per-batch traceability that `/stock/` already provides.
 
    Units stay weight-based (KG) throughout — no unit-count tracking (e.g. "8 birds")
