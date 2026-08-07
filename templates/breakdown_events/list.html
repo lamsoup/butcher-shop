@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Breakdowns{% endblock %}
+
+{% block content %}
+<h1>Breakdowns</h1>
+<a href="/breakdowns/new">New breakdown</a>
+<table>
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Product</th>
+            <th>Quantity Used (kg)</th>
+            <th>Waste (kg)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.event.date }}</td>
+            <td>{{ row.input_product.name }}</td>
+            <td>{{ row.quantity_used }}</td>
+            <td>{{ row.waste }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="4">No breakdowns yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
