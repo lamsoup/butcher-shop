@@ -1,22 +1,29 @@
 from datetime import date as date_
 from decimal import Decimal
+from typing import Optional
 
 from sqlmodel import Session, select
 
 from models import Delivery, Lot, Product, Supplier
 
 
-# creates a lot for a delivery item, quantity_on_hand starts equal to original_quantity
+# creates a lot for either a delivery item or a breakdown output row
 def create_lot(
     session: Session,
-    delivery_id: int,
     product_id: int,
     expiration_date: date_,
     original_quantity: Decimal,
+    delivery_id: Optional[int] = None,
+    breakdown_event_id: Optional[int] = None,
     commit: bool = True,
 ) -> Lot:
+    if (delivery_id is None) == (breakdown_event_id is None):
+        raise ValueError(
+            "exactly one of delivery_id or breakdown_event_id must be set"
+        )
     lot = Lot(
         delivery_id=delivery_id,
+        breakdown_event_id=breakdown_event_id,
         product_id=product_id,
         expiration_date=expiration_date,
         original_quantity=original_quantity,
@@ -27,7 +34,7 @@ def create_lot(
         session.commit()
         session.refresh(lot)
     else:
-        # commit=False: flush only, delivery_intake commits both together
+        # commit=False: flush only, delivery_intake/breakdown_events commits together
         session.flush()
     return lot
 

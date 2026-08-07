@@ -1,6 +1,8 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from models import Delivery, ProductType
 from services.lots import create_lot, list_lots, list_lots_with_context
 from services.products import create_product
@@ -62,6 +64,28 @@ def test_create_lot(session):
     assert lot.expiration_date == date(2026, 7, 26)
     assert lot.quantity_on_hand == lot.original_quantity == Decimal("50")
     assert lot.active is True
+
+
+def test_create_lot_requires_exactly_one_of_delivery_or_breakdown_event(session):
+    product = _make_product(session)
+
+    with pytest.raises(ValueError):
+        create_lot(
+            session,
+            product_id=product.id,
+            expiration_date=date(2026, 7, 26),
+            original_quantity=Decimal("50"),
+        )
+
+    with pytest.raises(ValueError):
+        create_lot(
+            session,
+            product_id=product.id,
+            expiration_date=date(2026, 7, 26),
+            original_quantity=Decimal("50"),
+            delivery_id=1,
+            breakdown_event_id=1,
+        )
 
 
 def test_list_lots_returns_only_active(session):
