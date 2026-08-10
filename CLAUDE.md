@@ -5,13 +5,14 @@ Phase 1 of a butcher shop inventory system. This Phase does one thing: track sup
 Phase 2 of the butcher shop inventory system. This phase adds Lot tracking, tied to
 deliveries, so current stock can be tracked.
 
-Phase 3 of the butcher shop inventory system adds yield/waste/FEFO logic. This is
-being delivered in three staged PRs. PR 1 (done) adds a `Product` table as the
+Phase 3 of the butcher shop inventory system adds yield/waste/FEFO logic. It was
+delivered in three staged PRs, all done. PR 1 adds a `Product` table as the
 canonical identity for sellable items, and links `Delivery`/`Lot` to it, replacing
-free-text item names as the source of truth. PR 2 (done) adds `BreakdownEvent`/
+free-text item names as the source of truth. PR 2 adds `BreakdownEvent`/
 `BreakdownEventSource` and FEFO draw-down — breaking a product down into one or
 more output products, automatically drawing from the soonest-expiring stock. PR 3
-(a product-level stock summary page) is still ahead — see Roadmap.
+adds a product-level stock summary page, grouping and summing quantity on hand by
+product alongside the existing per-batch `/stock/` view. Phase 3 is complete.
 
 ## Stack
 
@@ -55,6 +56,9 @@ Build:
   draw from before committing
 - A breakdowns list page showing each event's input product, quantity used, and
   derived waste
+- A product-level stock summary page (alongside `/stock/`, not replacing it)
+  grouping and summing `quantity_on_hand` by product, excluding expired lots from
+  the total (shown separately instead)
 
 Don't build:
 - Waste categorization (why material was lost — bone, spoilage, trim, etc.) or a
@@ -146,19 +150,16 @@ BreakdownEventSource
 - `/stock` — read-only view of current active lots (item, supplier, delivery date,
   original and remaining quantity), including breakdown-derived lots; flags lots
   that are past their expiration date but still have stock on hand
+- `/stock/summary` — product-level totals (quantity on hand summed per product),
+  excluding expired lots from the sum; links back and forth with `/stock/`
 
 ## Roadmap (not being built yet — for orientation only)
 
-1. Product-level stock summary page. `BreakdownEvent`/`BreakdownEventSource` and
-   FEFO draw-down are already built (see Schema and Layout above) — what's left is
-   a new page (alongside the existing `/stock/`, not replacing it) that groups and
-   sums `quantity_on_hand` by `product_id`, computed at view time — giving an
-   at-a-glance product total (e.g. "Chicken Breast — 16kg") without losing the
-   underlying per-batch traceability that `/stock/` already provides.
+Phase 3 (yield/waste/FEFO, see above) is complete. Units stay weight-based (KG)
+throughout — no unit-count tracking (e.g. "8 birds") yet; that's deferred to later
+in the project.
 
-   Units stay weight-based (KG) throughout — no unit-count tracking (e.g. "8 birds")
-   yet; that's deferred to later in the project.
-2. Scotweigh integration for sales data
-3. Security hardening: role-based DB access, audit trail
-4. Read-only AI agent for querying inventory
-5. Write-capable agent actions, gated by human confirmation
+1. Scotweigh integration for sales data
+2. Security hardening: role-based DB access, audit trail
+3. Read-only AI agent for querying inventory
+4. Write-capable agent actions, gated by human confirmation

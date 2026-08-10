@@ -5,7 +5,12 @@ import pytest
 
 from models import Delivery, ProductType
 from services.breakdown_events import create_breakdown_event
-from services.lots import create_lot, list_lots, list_lots_with_context
+from services.lots import (
+    create_lot,
+    list_lots,
+    list_lots_with_context,
+    list_stock_summary,
+)
 from services.products import create_product
 from services.suppliers import create_supplier
 
@@ -324,3 +329,62 @@ def test_list_lots_with_context_shows_from_breakdown_for_second_generation_lot(
 
     assert output_row["supplier_name"] == "from breakdown"
     assert output_row["delivery_date"] is None
+
+
+def test_list_stock_summary_sums_across_delivery_and_breakdown_derived_lots(session):
+    supplier = _make_supplier(session, name="Acme Meats")
+    whole = _make_product(session, name="Whole Chicken", product_code=4013)
+    breast = _make_product(session, name="Chicken Breast", product_code=4014)
+    delivery = _make_delivery(session, supplier.id, whole.id)
+    create_lot(
+        session,
+        delivery_id=delivery.id,
+        product_id=whole.id,
+        expiration_date=date(2026, 7, 26),
+        original_quantity=Decimal("50"),
+    )
+    # a second, separately-delivered lot of the same product
+    create_lot(
+        session,
+        delivery_id=delivery.id,
+        product_id=whole.id,
+        expiration_date=date(2026, 7, 28),
+        original_quantity=Decimal("10"),
+    )
+    create_breakdown_event(
+        session,
+        breakdown_date=date(2026, 7, 17),
+        product_id=whole.id,
+        requested_quantity=Decimal("5"),
+        output_items=[
+            {
+                "product_id": breast.id,
+                "weight": Decimal("4"),
+                "expiration_date": date(2026, 7, 24),
+            }
+        ],
+    )
+
+    rows = list_stock_summary(session, today=date(2026, 7, 17))
+    totals = {row.name: row.total_quantity for row in rows}
+
+    # 50 + 10 delivered, minus 5 drawn down by the breakdown = 55 remaining
+    assert totals["Whole Chicken"] == Decimal("55")
+    assert totals["Chicken Breast"] == Decimal("4")
+
+
+def test_list_stock_summary_excludes_expired_lots(session):
+    supplier = _make_supplier(session, name="Acme Meats")
+    product = _make_product(session, name="Beef", product_code=4015)
+    delivery = _make_delivery(session, supplier.id, product.id)
+    create_lot(
+        session,
+        delivery_id=delivery.id,
+        product_id=product.id,
+        expiration_date=date(2026, 7, 10),
+        original_quantity=Decimal("50"),
+    )
+
+    rows = list_stock_summary(session, today=date(2026, 7, 17))
+
+    assert rows == []

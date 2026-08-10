@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Summary{% endblock %}
+
+{% block content %}
+<style>
+    .expired { background-color: #ffd6d6; }
+</style>
+<h1>Stock Summary</h1>
+<a href="/stock/">Back to per-batch stock view</a>
+
+<table>
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>Total Quantity On Hand (kg)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in summary_rows %}
+        <tr>
+            <td>{{ row.name }}</td>
+            <td>{{ row.total_quantity }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="2">No stock yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if expired_rows %}
+<h2>Expired stock (excluded from totals above)</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>Supplier</th>
+            <th>Expiration Date</th>
+            <th>Quantity On Hand (kg)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in expired_rows %}
+        <tr class="expired">
+            <td>{{ row.product.name }}</td>
+            <td>{{ row.supplier_name }}</td>
+            <td>{{ row.lot.expiration_date }}</td>
+            <td>{{ row.lot.quantity_on_hand }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}

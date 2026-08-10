@@ -2,7 +2,7 @@ from datetime import date as date_
 from decimal import Decimal
 from typing import Optional
 
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from models import BreakdownEventSource, Delivery, Lot, Product, Supplier
 
@@ -107,3 +107,22 @@ def list_lots_with_context(session: Session):
             }
         )
     return rows
+
+
+# sums quantity_on_hand per product across all its active, non-expired lots -
+# a lot past its expiration_date is excluded here the same way FEFO excludes it
+def list_stock_summary(session: Session, today: date_ | None = None):
+    if today is None:
+        today = date_.today()
+    query = (
+        select(
+            Product.id,
+            Product.name,
+            func.sum(Lot.quantity_on_hand).label("total_quantity"),
+        )
+        .join(Product, Lot.product_id == Product.id)
+        .where(Lot.active == True, Lot.expiration_date >= today)
+        .group_by(Product.id, Product.name)
+        .order_by(Product.name)
+    )
+    return session.exec(query).all()
