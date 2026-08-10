@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Products{% endblock %}
+
+{% block content %}
+<h1>Products</h1>
+<a href="/products/new">Add product</a>
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Code</th>
+            <th>Type</th>
+            <th>Default shelf life (days)</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for product in products %}
+        <tr>
+            <td>{{ product.name }}</td>
+            <td>{{ product.product_code }}</td>
+            <td>{{ product.product_type.value }}</td>
+            <td>{{ product.default_shelf_life_days }}</td>
+            <td>
+                <a href="/products/{{ product.id }}/edit">Edit</a>
+                <form method="post" action="/products/{{ product.id }}/remove" style="display:inline" onsubmit="return confirm('Are you sure you want to remove this item?');">
+                    <button type="submit">Remove</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="5">No products yet.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

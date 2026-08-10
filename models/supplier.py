@@ -3,6 +3,7 @@ from typing import Optional
 from sqlmodel import Field, SQLModel
 
 
+# a supplier the shop buys from, deliveries link back to one of these
 class Supplier(SQLModel, table=True):
     __tablename__ = "suppliers"
 

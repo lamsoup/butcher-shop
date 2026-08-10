@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Breakdown{% endblock %}
+
+{% block content %}
+<h1>Confirm Breakdown</h1>
+<p>Date: {{ breakdown_date }}</p>
+<p>Product: {{ input_product.name }}</p>
+<p>Requested amount: {{ requested_quantity }} kg</p>
+
+<h2>Will draw from</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Lot</th>
+            <th>Expiration Date</th>
+            <th>Quantity Taken (kg)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for lot, quantity_taken in sources %}
+        <tr>
+            <td>Lot #{{ lot.id }}</td>
+            <td>{{ lot.expiration_date }}</td>
+            <td>{{ quantity_taken }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h2>Output items</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>Weight (kg)</th>
+            <th>Expiration Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in output_rows %}
+        <tr>
+            <td>{{ row.product.name }}</td>
+            <td>{{ row.weight }}</td>
+            <td>{{ row.expiration_date }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<form method="post" action="/breakdowns/confirm">
+    <input type="hidden" name="date" value="{{ breakdown_date }}">
+    <input type="hidden" name="product_id" value="{{ input_product.id }}">
+    <input type="hidden" name="requested_quantity" value="{{ requested_quantity }}">
+    {% for row in output_rows %}
+    <input type="hidden" name="output_product_id" value="{{ row.product_id }}">
+    <input type="hidden" name="output_weight" value="{{ row.weight }}">
+    <input type="hidden" name="output_expiration_date" value="{{ row.expiration_date }}">
+    {% endfor %}
+    <button type="submit">Confirm breakdown</button>
+</form>
+<a href="/breakdowns/new">Cancel</a>
+{% endblock %}

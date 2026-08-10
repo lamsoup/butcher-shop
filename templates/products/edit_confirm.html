@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Confirm Product Changes{% endblock %}
+
+{% block content %}
+<style>
+    .changed { background-color: #fff3b0; font-weight: bold; }
+</style>
+<h1>Confirm Changes</h1>
+<table>
+    <thead>
+        <tr>
+            <th>Field</th>
+            <th>Old value</th>
+            <th>New value</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="{{ 'changed' if old.name != new.name }}">
+            <td>Name</td>
+            <td>{{ old.name }}</td>
+            <td>{{ new.name }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.product_code != new.product_code }}">
+            <td>Product code</td>
+            <td>{{ old.product_code }}</td>
+            <td>{{ new.product_code }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.product_type != new.product_type }}">
+            <td>Type</td>
+            <td>{{ old.product_type.value }}</td>
+            <td>{{ new.product_type.value }}</td>
+        </tr>
+        <tr class="{{ 'changed' if old.default_shelf_life_days != new.default_shelf_life_days }}">
+            <td>Default shelf life (days)</td>
+            <td>{{ old.default_shelf_life_days }}</td>
+            <td>{{ new.default_shelf_life_days }}</td>
+        </tr>
+    </tbody>
+</table>
+
+<form method="post" action="/products/{{ product_id }}/edit/confirm">
+    <input type="hidden" name="name" value="{{ new.name }}">
+    <input type="hidden" name="product_code" value="{{ new.product_code }}">
+    <input type="hidden" name="product_type" value="{{ new.product_type.value }}">
+    <input type="hidden" name="default_shelf_life_days" value="{{ new.default_shelf_life_days }}">
+    <button type="submit">Confirm changes</button>
+</form>
+<a href="/products/{{ product_id }}/edit">Cancel</a>
+{% endblock %}

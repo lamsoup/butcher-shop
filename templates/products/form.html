@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Add Product{% endblock %}
+
+{% block content %}
+<h1>Add Product</h1>
+<form method="post" action="/products/">
+    <label>Name<br><input type="text" name="name" required></label><br>
+    <label>Product code<br><input type="number" name="product_code" required></label><br>
+    <label>Type<br>
+        <select name="product_type" required>
+            {% for product_type in product_types %}
+            <option value="{{ product_type.value }}">{{ product_type.value }}</option>
+            {% endfor %}
+        </select>
+    </label><br>
+    <label>Default shelf life (days)<br><input type="number" name="default_shelf_life_days" required></label><br>
+    <button type="submit">Save</button>
+</form>
+<a href="/products/">Back to list</a>
+{% endblock %}

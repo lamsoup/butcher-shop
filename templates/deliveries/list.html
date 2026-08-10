@@ -9,29 +9,31 @@
     <thead>
         <tr>
             <th>Date</th>
-            <th>Supplier ID</th>
+            <th>Supplier</th>
+            <th>Product</th>
             <th>Description</th>
             <th>Weight received (kg)</th>
             <th>Actions</th>
         </tr>
     </thead>
     <tbody>
-        {% for delivery in deliveries %}
+        {% for row in rows %}
         <tr>
-            <td>{{ delivery.date }}</td>
-            <td>{{ delivery.supplier_id }}</td>
-            <td>{{ delivery.description }}</td>
-            <td>{{ delivery.weight_received }}</td>
+            <td>{{ row.Delivery.date }}</td>
+            <td>{{ row.Supplier.name }}</td>
+            <td>{{ row.Product.name }}</td>
+            <td>{{ row.Delivery.description }}</td>
+            <td>{{ row.Delivery.weight_received }}</td>
             <td>
-                <a href="/deliveries/{{ delivery.id }}/edit">Edit</a>
-                <form method="post" action="/deliveries/{{ delivery.id }}/remove" style="display:inline" onsubmit="return confirm('Are you sure you want to remove this item?');">
+                <a href="/deliveries/{{ row.Delivery.id }}/edit">Edit</a>
+                <form method="post" action="/deliveries/{{ row.Delivery.id }}/remove" style="display:inline" onsubmit="return confirm('Are you sure you want to remove this item?');">
                     <button type="submit">Remove</button>
                 </form>
             </td>
         </tr>
         {% else %}
         <tr>
-            <td colspan="5">No deliveries yet.</td>
+            <td colspan="6">No deliveries yet.</td>
         </tr>
         {% endfor %}
     </tbody>
